@@ -1,79 +1,177 @@
-// Interactive home-page FX chart. Reads the same data file as the Performance page,
-// so updating the data updates both pages. Layout matches the original static SVG.
+// Home-page FX chart: draws itself from inception to today, with the returns counting up
+// alongside the pen. Reads the same data file as the Performance page.
 (function () {
   const root = document.getElementById('home-fx-chart');
   if (!root) return;
+  const wrap = root.closest('.home-fx');
   const read = document.getElementById('home-fx-readout');
-  const src = root.dataset.src || 'performance-data.json';
   const NS = 'http://www.w3.org/2000/svg';
-  // Before fees = gross "Portfolio Return"; After fees = "Return net of fees".
   const STYLE = [
     { label: 'Before fees', color: '#99815c' },
     { label: 'After fees', color: '#292d28' },
   ];
   const W = 820, H = 250, L = 55, R = 25, T = 15, B = 35;
+  const DURATION = 3400;          // full draw, ms
+  const GAP_SHARE = 0.16;         // share of the draw spent on the inception→first-observation gap
+  const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  fetch(src, { cache: 'no-store' })
+  fetch(root.dataset.src || 'performance-data.json', { cache: 'no-store' })
     .then(r => { if (!r.ok) throw Error('Data unavailable'); return r.json(); })
     .then(data => draw(data.fx))
     .catch(() => { read.textContent = 'Chart data could not load. Please refresh the page.'; });
 
+  function el(name, attrs, parent) {
+    const n = document.createElementNS(NS, name);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+
   function draw(o) {
-    const dates = o.dates;
+    const dates = o.dates, last = dates.length - 1;
     const ts = dates.map(d => Date.parse(d + 'T00:00:00Z'));
     const series = o.series.slice(0, 2).map((s, j) => ({ ...STYLE[j], values: s.values.map(v => v - 100) }));
-    const t0 = ts[0], t1 = ts[ts.length - 1];
+    const t0 = ts[0], t1 = ts[last];
     const all = series.flatMap(s => s.values);
     const lo = Math.min(0, Math.floor(Math.min(...all) / 100) * 100);
     const hi = Math.ceil(Math.max(...all) / 100) * 100;
     const x = t => L + (t - t0) / (t1 - t0) * (W - L - R);
     const y = v => H - B - (v - lo) / (hi - lo) * (H - T - B);
-    const last = dates.length - 1;
-    const asOf = new Date(t1).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' });
+    const xs = ts.map(x);
+    const fmtDate = i => new Date(ts[i]).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' });
+    const pct = v => (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
 
-    let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="FX cumulative returns before and after fees through ${asOf}"><title>FX cumulative returns before and after fees</title>`;
-    for (let v = Math.ceil(lo / 200) * 200; v <= hi; v += 200) {
-      svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#dedacd"/><text x="${L - 10}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`;
-    }
-    series.forEach(s => {
-      // First observation (inception) to the start of daily data is drawn dashed, as before.
-      svg += `<path d="M${x(ts[0]).toFixed(2)},${y(s.values[0]).toFixed(2)} L${x(ts[1]).toFixed(2)},${y(s.values[1]).toFixed(2)}" stroke="${s.color}" stroke-dasharray="4 5" fill="none"/>`;
-      svg += `<path d="${s.values.slice(1).map((v, i) => (i ? 'L' : 'M') + x(ts[i + 1]).toFixed(2) + ',' + y(v).toFixed(2)).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round"/>`;
-      svg += `<circle class="marker" r="3.5" fill="${s.color}" stroke="#f7f4e9" stroke-width="1.5"/>`;
+    // Legend values (count up with the pen).
+    const valueEls = [...wrap.querySelectorAll('.home-fx-legend span')].map((span, j) => {
+      let b = span.querySelector('.hfx-val');
+      if (!b) { b = document.createElement('b'); b.className = 'hfx-val'; span.appendChild(b); }
+      b.textContent = pct(0); b.style.color = STYLE[j] ? STYLE[j].color : "";
+      return b;
     });
-    svg += `<line class="cursor" y1="${T}" y2="${H - B}" stroke="#777568" stroke-dasharray="3 4" visibility="hidden"/>`;
-    svg += `<text x="${L}" y="${H - 8}" text-anchor="start">${dates[0]}</text><text x="${W - R}" y="${H - 8}" text-anchor="end">${dates[last]}</text></svg>`;
-    root.innerHTML = svg;
 
-    const cursor = root.querySelector('.cursor');
-    const markers = [...root.querySelectorAll('.marker')];
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img',
+      'aria-label': `FX cumulative returns before and after fees through ${fmtDate(last)}: before fees ${pct(series[0].values[last])}, after fees ${pct(series[1].values[last])}` });
+    el('title', {}, svg).textContent = 'FX cumulative returns before and after fees';
+    const defs = el('defs', {}, svg);
+    const uid = 'hfx' + Math.random().toString(36).slice(2, 7);
+    const clipRect = el('rect', { x: 0, y: -20, width: L, height: H + 40 }, el('clipPath', { id: uid + '-clip' }, defs));
+    series.forEach((s, j) => {
+      const g = el('linearGradient', { id: `${uid}-fill${j}`, x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
+      el('stop', { offset: '0%', 'stop-color': s.color, 'stop-opacity': j ? 0.10 : 0.20 }, g);
+      el('stop', { offset: '100%', 'stop-color': s.color, 'stop-opacity': 0 }, g);
+    });
+
+    const grid = el('g', { class: 'hfx-grid' }, svg);
+    for (let v = Math.ceil(lo / 200) * 200; v <= hi; v += 200) {
+      el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v === 0 ? '#cfcabb' : '#e4e0d4' }, grid);
+      el('text', { x: L - 10, y: y(v) + 4, 'text-anchor': 'end' }, grid).textContent = v + '%';
+    }
+    el('text', { x: L, y: H - 8, 'text-anchor': 'start' }, grid).textContent = dates[0];
+    el('text', { x: W - R, y: H - 8, 'text-anchor': 'end' }, grid).textContent = dates[last];
+
+    const plot = el('g', { 'clip-path': `url(#${uid}-clip)` }, svg);
+    const path = vals => vals.map((v, i) => (i ? 'L' : 'M') + xs[i + 1].toFixed(2) + ',' + y(v).toFixed(2)).join(' ');
+    // Soft area washes first (behind), then the lines.
+    series.forEach((s, j) => {
+      const solid = s.values.slice(1);
+      el('path', { d: `${path(solid)} L${xs[last].toFixed(2)},${y(lo)} L${xs[1].toFixed(2)},${y(lo)} Z`,
+                   fill: `url(#${uid}-fill${j})`, stroke: 'none' }, plot);
+    });
+    series.forEach(s => {
+      el('path', { d: `M${xs[0]},${y(s.values[0])} L${xs[1]},${y(s.values[1])}`, stroke: s.color,
+                   'stroke-dasharray': '4 5', fill: 'none', opacity: 0.7 }, plot);
+      el('path', { d: path(s.values.slice(1)), fill: 'none', stroke: s.color, 'stroke-width': 2,
+                   'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, plot);
+    });
+
+    const cursor = el('line', { class: 'hfx-cursor', y1: T, y2: H - B, stroke: '#8a8676', 'stroke-dasharray': '2 4', opacity: 0 }, svg);
+    const tips = series.map(s => {
+      const g = el('g', { class: 'hfx-tip' }, svg);
+      const halo = el('circle', { r: 9, fill: s.color, opacity: 0.16 }, g);
+      const pulse = el('circle', { class: 'hfx-pulse', r: 4, fill: 'none', stroke: s.color, 'stroke-width': 1.2 }, g);
+      el('circle', { r: 3.6, fill: s.color, stroke: '#f7f4e9', 'stroke-width': 1.5 }, g);
+      return { g, halo, pulse };
+    });
+    root.replaceChildren(svg);
+
+    // value of each series at an arbitrary x (linear between observations)
+    function at(px) {
+      let a = 0, b = last;
+      while (a < b) { const m = (a + b) >> 1; if (xs[m] < px) a = m + 1; else b = m; }
+      const i = Math.max(1, a), f = xs[i] === xs[i - 1] ? 1 : Math.min(1, Math.max(0, (px - xs[i - 1]) / (xs[i] - xs[i - 1])));
+      return { index: f < 0.5 ? i - 1 : i, values: series.map(s => s.values[i - 1] + (s.values[i] - s.values[i - 1]) * f) };
+    }
+    function place(px, vals, index) {
+      tips.forEach((t, j) => t.g.setAttribute('transform', `translate(${px.toFixed(2)},${y(vals[j]).toFixed(2)})`));
+      valueEls.forEach((b, j) => { b.textContent = pct(vals[j]); });
+      read.textContent = index === last ? 'As of ' + fmtDate(last) : fmtDate(index);
+    }
+
+    // ---- draw-on animation
+    let done = false, raf = 0;
+    const ease = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;   // easeInOutCubic
+    const xAt = u => u < GAP_SHARE ? xs[0] + (xs[1] - xs[0]) * (u / GAP_SHARE)
+                                   : xs[1] + (xs[last] - xs[1]) * ((u - GAP_SHARE) / (1 - GAP_SHARE));
+    function finish() {
+      cancelAnimationFrame(raf);
+      done = true;
+      clipRect.setAttribute('width', W);
+      place(xs[last], series.map(s => s.values[last]), last);
+      wrap.classList.add('hfx-done');
+      read.setAttribute('aria-live', 'polite');
+    }
+    function play() {
+      wrap.classList.add('hfx-ready');
+      if (reduceMotion) return finish();
+      read.setAttribute('aria-live', 'off');
+      let start = 0;
+      const frame = now => {
+        if (!start) start = now + 450;                 // let the grid settle in first
+        const u = Math.min(1, Math.max(0, (now - start) / DURATION));
+        const px = xAt(ease(u));
+        clipRect.setAttribute('width', px + 1);
+        const p = at(px);
+        place(px, p.values, p.index);
+        if (u < 1) raf = requestAnimationFrame(frame); else finish();
+      };
+      raf = requestAnimationFrame(frame);
+    }
+    place(xs[0], series.map(s => s.values[0]), 0);
+    if ('IntersectionObserver' in window && !reduceMotion) {
+      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); play(); } }, { threshold: 0.35 });
+      io.observe(root);
+    } else play();
+
+    // ---- exploration (after the draw; touching the chart early completes it)
     let index = last;
-    function show(i, active) {
+    function show(i) {
       index = Math.max(0, Math.min(last, i));
-      const cx = x(ts[index]);
-      cursor.setAttribute('x1', cx); cursor.setAttribute('x2', cx);
-      cursor.setAttribute('visibility', active ? 'visible' : 'hidden');
-      markers.forEach((m, j) => { m.setAttribute('cx', cx); m.setAttribute('cy', y(series[j].values[index])); });
-      read.textContent = dates[index] + ' · ' + series.map(s => s.label + ': ' + s.values[index].toFixed(2) + '%').join(' · ');
+      cursor.setAttribute('x1', xs[index]); cursor.setAttribute('x2', xs[index]);
+      cursor.setAttribute('opacity', 1);
+      wrap.classList.add('hfx-exploring');
+      place(xs[index], series.map(s => s.values[index]), index);
+    }
+    function rest() {
+      cursor.setAttribute('opacity', 0);
+      wrap.classList.remove('hfx-exploring');
+      index = last;
+      place(xs[last], series.map(s => s.values[last]), last);
     }
     function nearest(clientX) {
       const box = root.getBoundingClientRect();
-      const t = t0 + ((clientX - box.left) / box.width * W - L) / (W - L - R) * (t1 - t0);
-      let a = 0, b = last;
-      while (a < b) { const m = (a + b) >> 1; if (ts[m] < t) a = m + 1; else b = m; }
-      if (a > 0 && Math.abs(ts[a - 1] - t) < Math.abs(ts[a] - t)) a--;
-      return a;
+      return at((clientX - box.left) / box.width * W).index;
     }
-    root.addEventListener('pointermove', e => show(nearest(e.clientX), true));
-    root.addEventListener('pointerdown', e => show(nearest(e.clientX), true));
-    root.addEventListener('pointerleave', () => show(last, false));
+    const interact = e => { if (!done) finish(); show(nearest(e.clientX)); };
+    root.addEventListener('pointermove', interact);
+    root.addEventListener('pointerdown', interact);
+    root.addEventListener('pointerleave', () => done && rest());
+    root.addEventListener('blur', () => done && rest());
     root.addEventListener('keydown', e => {
       const step = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity }[e.key];
       if (step === undefined) return;
       e.preventDefault();
-      show(Number.isFinite(step) ? index + step : (step < 0 ? 0 : last), true);
+      if (!done) finish();
+      show(Number.isFinite(step) ? index + step : (step < 0 ? 0 : last));
     });
-    root.addEventListener('blur', () => show(last, false));
-    show(last, false);
   }
 })();

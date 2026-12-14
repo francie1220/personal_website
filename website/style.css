@@ -21,4 +21,21 @@ header .small strong{font-weight:800;-webkit-text-stroke:0.12px currentColor;tex
 
 .intro a,.home-fx-link{font-size:16px}@media(max-width:650px){.intro a,.home-fx-link{font-size:16px}}
 
-.home-fx-chart{touch-action:pan-y;cursor:crosshair}.home-fx-chart svg{width:100%;height:auto;display:block;overflow:visible}.home-fx-chart svg text{font:11px Arial,sans-serif;fill:#66665a}.home-fx-chart:focus-visible{outline:2px solid #24241f;outline-offset:4px}.hero .home-fx-readout,.home-fx-readout{font:12px/1.7 Arial,sans-serif;color:#66665a;min-height:20px;margin:6px 0 0;max-width:none}
+/* Home FX chart: draw-on animation */
+.home-fx-chart{touch-action:pan-y;cursor:crosshair;margin-top:6px}
+.home-fx-chart svg{width:100%;height:auto;display:block;overflow:visible}
+.home-fx-chart svg text{font:10.5px Arial,sans-serif;fill:#8a8676;letter-spacing:.3px}
+.home-fx-chart:focus-visible{outline:2px solid #24241f;outline-offset:6px}
+.home-fx .home-fx-legend{gap:56px;margin:18px 0 8px;align-items:flex-end}
+.home-fx .home-fx-legend span{display:flex;flex-direction:column;align-items:center;gap:6px;font:10px/1.4 Arial,sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:#66665a}
+.home-fx .home-fx-legend i{margin:0;width:26px;height:2px}
+.hfx-val{display:block;min-width:5.4em;font:400 32px/1.05 Georgia,'Times New Roman',serif;letter-spacing:-.5px;text-transform:none;font-variant-numeric:tabular-nums}
+.hfx-grid{opacity:0;transition:opacity .9s ease}
+.hfx-ready .hfx-grid{opacity:1}
+.hfx-pulse{opacity:0;transform-box:fill-box;transform-origin:center}
+.hfx-done:not(.hfx-exploring) .hfx-pulse{animation:hfx-pulse 2.6s cubic-bezier(.2,.6,.3,1) .15s 2}
+@keyframes hfx-pulse{0%{opacity:.6;transform:scale(1)}100%{opacity:0;transform:scale(4.2)}}
+.hfx-cursor{transition:opacity .2s}
+.hero .home-fx-readout,.home-fx-readout{font:10.5px/1.7 Arial,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:#8a8676;min-height:18px;margin:4px 0 0;max-width:none}
+@media (max-width:600px){.home-fx .home-fx-legend{gap:28px}.hfx-val{font-size:24px}}
+@media (prefers-reduced-motion:reduce){.hfx-grid,.hfx-cursor{transition:none}.hfx-pulse{animation:none!important}}
