@@ -1,0 +1,18 @@
+# ---- PRIVATE: never commit (enforced by .githooks/ and CI) ----
+# Streamlit tracker code (local-only nested repo) and all portfolio data
+tracker/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.csv
+*.xlsx
+*.xls
+*.parquet
+*.pkl
+.streamlit/secrets.toml
+.env
+# ---- tooling ----
+__pycache__/
+.venv/
+.DS_Store
