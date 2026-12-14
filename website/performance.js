@@ -1,4 +1,5 @@
-fetch('/performance-data-2026-10-30.json', {cache: 'no-store'}).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json()}).then(data=>{for(const [key,o] of Object.entries(data)){
+const PERF_DATA='performance-data-2026-10-30.json',PERF_BASE=document.currentScript.src;
+fetch(new URL(PERF_DATA,PERF_BASE), {cache: 'no-store'}).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json()}).then(data=>{for(const [key,o] of Object.entries(data)){
 o.series.forEach(s=>{s.values=s.values.map(v=>v-100)});
 const root=document.getElementById(key),read=document.getElementById('readout-'+key),colors=['#292d28','#99815c'],W=1000,H=410,L=55,R=25,T=25,B=45,ts=o.dates.map(d=>Date.parse(d+'T00:00:00Z')),t0=ts[0],t1=ts.at(-1),vals=o.series.flatMap(s=>s.values),lo=key==='equity'?-5:Math.floor(Math.min(...vals)/50)*50,hi=Math.ceil(Math.max(...vals)/50)*50,x=t=>L+(t-t0)/(t1-t0)*(W-L-R),y=v=>H-B-(v-lo)/(hi-lo)*(H-T-B);
 let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${key==='fx'?'FX':'Equity'} cumulative return percentage, starting at 0%"><title>Cumulative portfolio return (%)</title><defs><clipPath id="plot-${key}"><rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}"/></clipPath></defs>`;
