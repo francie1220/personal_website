@@ -37,7 +37,7 @@ FINGERPRINTS = [
      "tracker source/database internals"),
     (re.compile(r"Settlement Date|Symbol Description|Source File|Transaction ID"),
      "broker transaction export columns"),
-    (re.compile(r"\b\d{8}\s*-\s*(Margin|TFSA|RRSP|RESP|FHSA|Cash|Savings)\b", re.I),
+    (re.compile(r"\b\d{8}\s*-\s*(Margin|TFSA|RRSP|RRIF|RESP|RDSP|FHSA|LIRA|LIF|LRSP|Cash|Savings|Spousal)\b", re.I),
      "brokerage account label"),
     (re.compile(r"\b(HSBC|RBC|TD|BMO|CIBC|Scotia)\s+ACCT\b", re.I), "external bank account reference"),
 ]
