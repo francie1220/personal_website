@@ -4,7 +4,7 @@
 window.BPChart = (function () {
   const NS = 'http://www.w3.org/2000/svg';
   const DURATION = 3400;          // full draw, ms
-  const NUMBER_STEP_MS = 160;     // legend numbers update at most this often while drawing
+  const NUMBER_STEP_MS = 100;     // legend numbers update at most this often while drawing
   const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function el(name, attrs, parent) {
