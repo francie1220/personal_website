@@ -13,6 +13,7 @@
   const W = 820, H = 250, L = 55, R = 25, T = 15, B = 35;
   const DURATION = 3400;          // full draw, ms
   const GAP_SHARE = 0.16;         // share of the draw spent on the inception→first-observation gap
+  const NUMBER_STEP_MS = 450;     // legend numbers update at most this often while drawing
   const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   fetch(root.dataset.src || 'performance-data.json', { cache: 'no-store' })
@@ -39,9 +40,10 @@
     const y = v => H - B - (v - lo) / (hi - lo) * (H - T - B);
     const xs = ts.map(x);
     const fmtDate = i => new Date(ts[i]).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' });
-    const pct = v => (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+    const pct = (v, dp = 2) => (v >= 0 ? '+' : '') + v.toFixed(dp) + '%';
+    const fmtMonth = i => new Date(ts[i]).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
-    // Legend values (count up with the pen).
+    // Legend values: during the draw they step calmly (whole %, ~2 updates/s), then settle on exact values.
     const valueEls = [...wrap.querySelectorAll('.home-fx-legend span')].map((span, j) => {
       let b = span.querySelector('.hfx-val');
       if (!b) { b = document.createElement('b'); b.className = 'hfx-val'; span.appendChild(b); }
@@ -101,10 +103,22 @@
       const i = Math.max(1, a), f = xs[i] === xs[i - 1] ? 1 : Math.min(1, Math.max(0, (px - xs[i - 1]) / (xs[i] - xs[i - 1])));
       return { index: f < 0.5 ? i - 1 : i, values: series.map(s => s.values[i - 1] + (s.values[i] - s.values[i - 1]) * f) };
     }
-    function place(px, vals, index) {
+    function moveTips(px, vals) {
       tips.forEach((t, j) => t.g.setAttribute('transform', `translate(${px.toFixed(2)},${y(vals[j]).toFixed(2)})`));
-      valueEls.forEach((b, j) => { b.textContent = pct(vals[j]); });
-      read.textContent = index === last ? 'As of ' + fmtDate(last) : fmtDate(index);
+    }
+    function setText(node, text, soft) {
+      if (node.textContent === text) return;
+      node.textContent = text;
+      if (!soft) return;
+      node.classList.remove('hfx-tick'); void node.offsetWidth; node.classList.add('hfx-tick');
+    }
+    function setNumbers(vals, index, { soft = false, rounded = false, month = false } = {}) {
+      valueEls.forEach((b, j) => setText(b, pct(vals[j], rounded ? 0 : 2), soft));
+      setText(read, index === last && !month ? 'As of ' + fmtDate(last) : (month ? fmtMonth(index) : fmtDate(index)), soft);
+    }
+    function place(px, vals, index) {   // immediate (hover, keyboard, final state)
+      moveTips(px, vals);
+      setNumbers(vals, index);
     }
 
     // ---- draw-on animation
@@ -116,7 +130,8 @@
       cancelAnimationFrame(raf);
       done = true;
       clipRect.setAttribute('width', W);
-      place(xs[last], series.map(s => s.values[last]), last);
+      moveTips(xs[last], series.map(s => s.values[last]));
+      setNumbers(series.map(s => s.values[last]), last, { soft: true });
       wrap.classList.add('hfx-done');
       read.setAttribute('aria-live', 'polite');
     }
@@ -124,19 +139,24 @@
       wrap.classList.add('hfx-ready');
       if (reduceMotion) return finish();
       read.setAttribute('aria-live', 'off');
-      let start = 0;
+      let start = 0, lastTick = -Infinity;
       const frame = now => {
         if (!start) start = now + 450;                 // let the grid settle in first
         const u = Math.min(1, Math.max(0, (now - start) / DURATION));
         const px = xAt(ease(u));
         clipRect.setAttribute('width', px + 1);
         const p = at(px);
-        place(px, p.values, p.index);
+        moveTips(px, p.values);                        // the pen moves every frame…
+        if (now - lastTick >= NUMBER_STEP_MS && u < 1) {   // …the numbers only step occasionally
+          lastTick = now;
+          setNumbers(p.values, p.index, { soft: true, rounded: true, month: true });
+        }
         if (u < 1) raf = requestAnimationFrame(frame); else finish();
       };
       raf = requestAnimationFrame(frame);
     }
-    place(xs[0], series.map(s => s.values[0]), 0);
+    moveTips(xs[0], series.map(s => s.values[0]));
+    setNumbers(series.map(s => s.values[0]), 0, { rounded: true, month: true });
     if ('IntersectionObserver' in window && !reduceMotion) {
       const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); play(); } }, { threshold: 0.35 });
       io.observe(root);
