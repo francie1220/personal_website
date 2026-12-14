@@ -1,12 +1,44 @@
 const PERF_DATA='performance-data-2026-10-30.json',PERF_BASE=document.currentScript.src;
-fetch(new URL(PERF_DATA,PERF_BASE), {cache: 'no-store'}).then(r=>{if(!r.ok)throw Error('Data unavailable');return r.json()}).then(data=>{for(const [key,o] of Object.entries(data)){
-o.series.forEach(s=>{s.values=s.values.map(v=>v-100)});
-const root=document.getElementById(key),read=document.getElementById('readout-'+key),colors=['#292d28','#99815c'],W=1000,H=410,L=55,R=25,T=25,B=45,ts=o.dates.map(d=>Date.parse(d+'T00:00:00Z')),t0=ts[0],t1=ts.at(-1),vals=o.series.flatMap(s=>s.values),lo=key==='equity'?-5:Math.floor(Math.min(...vals)/50)*50,hi=Math.ceil(Math.max(...vals)/50)*50,x=t=>L+(t-t0)/(t1-t0)*(W-L-R),y=v=>H-B-(v-lo)/(hi-lo)*(H-T-B);
-let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${key==='fx'?'FX':'Equity'} cumulative return percentage, starting at 0%"><title>Cumulative portfolio return (%)</title><defs><clipPath id="plot-${key}"><rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}"/></clipPath></defs>`;
-for(let i=0;i<=5;i++){let v=lo+(hi-lo)*i/5;svg+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#d9d5c8"/><text x="${L-9}" y="${y(v)+4}" text-anchor="end">${v.toFixed(0)}%</text>`}
-for(let i=0;i<=4;i++){let t=t0+(t1-t0)*i/4;svg+=`<text x="${x(t)}" y="${H-12}" text-anchor="middle">${new Date(t).toISOString().slice(0,7)}</text>`}
-o.series.forEach((s,j)=>{let first=key==='fx'?1:0;if(first)svg+=`<path d="M${x(ts[0])},${y(s.values[0])}L${x(ts[1])},${y(s.values[1])}" fill="none" stroke="${colors[j]}" stroke-width="2" stroke-dasharray="5 6"/>`;svg+=`<path d="${s.values.slice(first).map((v,i)=>(i?'L':'M')+x(ts[i+first]).toFixed(2)+','+y(v).toFixed(2)).join(' ')}" fill="none" stroke="${colors[j]}" stroke-width="2.3" stroke-linejoin="round" clip-path="url(#plot-${key})"/>`});
-svg+='<line class="cursor" y1="25" y2="365" stroke="#777568" stroke-dasharray="3 4" visibility="hidden"/></svg>';root.innerHTML=svg;
-document.getElementById('legend-'+key).innerHTML=o.series.map((s,j)=>`<span><i class="swatch" style="background:${colors[j]}"></i>${s.name}</span>`).join('');let index=ts.length-1;function show(i){index=Math.max(0,Math.min(ts.length-1,i));const cur=root.querySelector('.cursor');cur.setAttribute('visibility','visible');cur.setAttribute('x1',x(ts[index]));cur.setAttribute('x2',x(ts[index]));read.textContent=o.dates[index]+' · '+o.series.map(s=>s.name+': '+s.values[index].toFixed(2)+'%').join(' · ')}
-root.addEventListener('pointermove',e=>{const box=root.getBoundingClientRect(),t=t0+((e.clientX-box.left)/box.width*W-L)/(W-L-R)*(t1-t0);let a=0,b=ts.length-1;while(a<b){let m=Math.floor((a+b)/2);if(ts[m]<t)a=m+1;else b=m}if(a>0&&Math.abs(ts[a-1]-t)<Math.abs(ts[a]-t))a--;show(a)});root.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(index+(e.key==='ArrowLeft'?-1:1))}});show(index);
-}}).catch(()=>{document.querySelectorAll('.readout').forEach(e=>e.textContent='Chart data could not load. Please refresh the page.')});
+// Performance page charts (drawing engine: bp-chart.js). PERF_DATA is updated by the tracker's Website page.
+(function () {
+  const COLORS = ['#292d28', '#99815c'];
+  const FILLS = [0.08, 0.18];
+  fetch(new URL(PERF_DATA, PERF_BASE), { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw Error('Data unavailable'); return r.json(); })
+    .then(data => {
+      for (const [key, o] of Object.entries(data)) {
+        const root = document.getElementById(key);
+        if (!root || !window.BPChart) continue;
+        const legend = document.getElementById('legend-' + key);
+        const valueEls = o.series.map((s, j) => {
+          const item = document.createElement('span'); item.className = 'bp-item';
+          const name = document.createElement('span'); name.className = 'bp-name';
+          const sw = document.createElement('i'); sw.className = 'swatch'; sw.style.background = COLORS[j];
+          name.append(sw, s.name);
+          const val = document.createElement('b');
+          item.append(name, val); legend.appendChild(item);
+          return val;
+        });
+        BPChart.draw({
+          root, wrap: root.closest('.perf-section'), readout: document.getElementById('readout-' + key), valueEls,
+          dates: o.dates,
+          series: o.series.map((s, j) => ({ name: s.name, color: COLORS[j], fill: FILLS[j], values: s.values.map(v => v - 100) })),
+          geom: { W: 1000, H: 410, L: 55, R: 25, T: 25, B: 45 },
+          scale: all => {
+            const lo = key === 'equity' ? -5 : Math.floor(Math.min(...all) / 50) * 50;
+            const hi = Math.ceil(Math.max(...all) / 50) * 50;
+            return { lo, hi, ticks: [0, 1, 2, 3, 4, 5].map(i => lo + (hi - lo) * i / 5) };
+          },
+          xTicks: ts => [0, 1, 2, 3, 4].map(i => {
+            const t = ts[0] + (ts[ts.length - 1] - ts[0]) * i / 4;
+            return { t, label: new Date(t).toISOString().slice(0, 7) };
+          }),
+          xLabelY: 410 - 12, labelDx: 9, gridColor: '#d9d5c8', zeroColor: '#c9c4b4', strokeWidth: 2.3,
+          gap: key === 'fx',
+          title: 'Cumulative portfolio return (%)',
+          ariaLabel: `${key === 'fx' ? 'FX' : 'Equity'} cumulative return percentage, starting at 0%`,
+        });
+      }
+    })
+    .catch(() => { document.querySelectorAll('.readout').forEach(e => e.textContent = 'Chart data could not load. Please refresh the page.'); });
+})();

@@ -37,5 +37,14 @@ header .small strong{font-weight:800;-webkit-text-stroke:0.12px currentColor;tex
 @keyframes hfx-pulse{0%{opacity:.6;transform:scale(1)}100%{opacity:0;transform:scale(4.2)}}
 .hfx-cursor{transition:opacity .2s}.hfx-tick{animation:hfx-tick .42s cubic-bezier(.2,.7,.3,1)}@keyframes hfx-tick{from{opacity:.25;transform:translateY(3px)}to{opacity:1;transform:none}}
 .hero .home-fx-readout,.home-fx-readout{font:10.5px/1.7 Arial,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:#8a8676;min-height:18px;margin:4px 0 0;max-width:none}
-@media (max-width:600px){.home-fx .home-fx-legend{gap:28px}.hfx-val{font-size:24px}}
+/* Performance page charts (same engine) */
+.perf-section .legend{gap:48px;align-items:flex-end;margin:26px 0 10px}
+.bp-item{display:flex;flex-direction:column;gap:6px}
+.bp-name{font:10px/1.4 Arial,sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:#66665a}
+.bp-name .swatch{width:26px;height:2px;margin-right:10px}
+.perf-section .hfx-val{font-size:28px;min-width:0;text-align:left}
+.perf-section .chart{cursor:crosshair}
+.perf-section .chart:focus-visible{outline:2px solid #24241f;outline-offset:6px}
+.perf-section .readout{font:10.5px/1.7 Arial,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:#8a8676;min-height:24px;margin:6px 0 0}
+@media (max-width:600px){.home-fx .home-fx-legend{gap:28px}.hfx-val{font-size:24px}.perf-section .legend{gap:28px}.perf-section .hfx-val{font-size:22px}}
 @media (prefers-reduced-motion:reduce){.hfx-grid,.hfx-cursor{transition:none}.hfx-pulse,.hfx-tick{animation:none!important}}
