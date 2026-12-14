@@ -35,7 +35,7 @@ header .small strong{font-weight:800;-webkit-text-stroke:0.12px currentColor;tex
 .hfx-pulse{opacity:0;transform-box:fill-box;transform-origin:center}
 .hfx-done:not(.hfx-exploring) .hfx-pulse{animation:hfx-pulse 2.6s cubic-bezier(.2,.6,.3,1) .15s 2}
 @keyframes hfx-pulse{0%{opacity:.6;transform:scale(1)}100%{opacity:0;transform:scale(4.2)}}
-.hfx-cursor{transition:opacity .2s}.hfx-tick{animation:hfx-tick .15s cubic-bezier(.2,.7,.3,1)}@keyframes hfx-tick{from{opacity:.5;transform:translateY(2px)}to{opacity:1;transform:none}}
+.hfx-cursor{transition:opacity .2s}.hfx-tick{animation:hfx-tick .1s ease-out}@keyframes hfx-tick{from{opacity:.75;transform:none}to{opacity:1;transform:none}}
 .hero .home-fx-readout,.home-fx-readout{font:10.5px/1.7 Arial,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:#8a8676;min-height:18px;margin:4px 0 0;max-width:none}
 /* Performance page charts (same engine) */
 .perf-section .legend{gap:48px;align-items:flex-end;margin:26px 0 10px}

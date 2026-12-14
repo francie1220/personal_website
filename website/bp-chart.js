@@ -4,7 +4,7 @@
 window.BPChart = (function () {
   const NS = 'http://www.w3.org/2000/svg';
   const DURATION = 3400;          // full draw, ms
-  const NUMBER_STEP_MS = 100;     // legend numbers update at most this often while drawing
+  const NUMBER_STEP_MS = 70;     // legend numbers update at most this often while drawing
   const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function el(name, attrs, parent) {
@@ -143,14 +143,14 @@ window.BPChart = (function () {
         if (now - lastTick >= NUMBER_STEP_MS && u < 1) {   // …the numbers only step occasionally
           lastTick = now;
           const t = t0 + (px - L) / (W - L - R) * (t1 - t0);   // the pen's date, also inside the inception gap
-          setNumbers(p.values, p.index, { soft: true, rounded: true, month: true, t });
+          setNumbers(p.values, p.index, { soft: true, month: true, t });
         }
         if (u < 1) raf = requestAnimationFrame(frame); else finish();
       };
       raf = requestAnimationFrame(frame);
     }
     moveTips(xs[0], series.map(s => s.values[0]));
-    setNumbers(series.map(s => s.values[0]), 0, { rounded: true, month: true });
+    setNumbers(series.map(s => s.values[0]), 0, { month: true });
     if ('IntersectionObserver' in window && !reduceMotion) {
       const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); play(); } }, { threshold: 0.12 });
       io.observe(root);
