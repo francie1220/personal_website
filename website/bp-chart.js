@@ -43,7 +43,7 @@ window.BPChart = (function () {
 
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.ariaLabel ||
       `${o.title} through ${fmtDate(last)}: ` + series.map(s => `${s.name} ${pct(s.values[last])}`).join(', ') });
-    el('title', {}, svg).textContent = o.title || '';
+
     const defs = el('defs', {}, svg);
     const uid = 'bpc' + Math.random().toString(36).slice(2, 8);
     const clipRect = el('rect', { x: 0, y: -20, width: L, height: H + 40 }, el('clipPath', { id: uid + '-clip' }, defs));
@@ -157,23 +157,60 @@ window.BPChart = (function () {
     } else play();
 
     // ---- exploration (touching the chart before the draw ends completes it)
+    // Anchor the readout to the actual SVG point, including any viewBox padding.
+    if (getComputedStyle(root).position === 'static') root.style.position = 'relative';
+    const card = document.createElement('div');
+    card.className = 'bp-tooltip';
+    card.setAttribute('aria-hidden', 'true');
+    card.style.cssText = 'display:none;pointer-events:none;position:absolute;z-index:4;box-sizing:border-box;max-width:96%;padding:9px 12px;background:#fffdf6;color:#24241f;border:1px solid #d6cfbd;border-radius:5px;box-shadow:0 3px 12px #292d281a;font:13px/1.5 system-ui;text-align:left;font-variant-numeric:tabular-nums';
+    const dateLabel = document.createElement('strong');
+    card.append(dateLabel);
+    const returns = series.map(s => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:3px';
+      const dot = document.createElement('span');
+      dot.style.cssText = 'flex:none;width:8px;height:8px;border-radius:50%;background:' + s.color;
+      const value = document.createElement('strong');
+      value.style.marginLeft = 'auto';
+      row.append(dot, s.name, value);
+      card.append(row);
+      return value;
+    });
+    root.append(card);
+    function positionCard(i) {
+      dateLabel.textContent = fmtDate(i);
+      returns.forEach((v,j) => v.textContent = pct(series[j].values[i]));
+      card.style.display = 'block';
+      card.style.left = '0px';
+      card.style.top = '0px';
+      const point = new DOMPoint(xs[i], y(series[0].values[i])).matrixTransform(svg.getScreenCTM());
+      const box = root.getBoundingClientRect();
+      const dx = point.x - box.left, dy = point.y - box.top;
+      const w = card.offsetWidth, h = card.offsetHeight;
+      const left = dx + 16 + w <= box.width ? dx + 16 : dx - w - 16;
+      const top = left < 0 ? (dy > h + 16 ? dy - h - 12 : dy + 12) : dy - h / 2;
+      card.style.left = Math.max(2, Math.min(left, box.width - w - 2)) + 'px';
+      card.style.top = Math.max(2, Math.min(top, box.height - h - 2)) + 'px';
+    }
     let index = last;
     function show(i) {
       index = Math.max(0, Math.min(last, i));
       cursor.setAttribute('x1', xs[index]); cursor.setAttribute('x2', xs[index]);
       cursor.setAttribute('opacity', 1);
       wrap.classList.add('hfx-exploring');
+      positionCard(index);
       place(xs[index], series.map(s => s.values[index]), index);
     }
     function rest() {
+      card.style.display = "none";
       cursor.setAttribute('opacity', 0);
       wrap.classList.remove('hfx-exploring');
       index = last;
       place(xs[last], finalVals, last);
     }
     function nearest(clientX) {
-      const box = root.getBoundingClientRect();
-      return at((clientX - box.left) / box.width * W).index;
+      const matrix = svg.getScreenCTM();
+      return at((clientX - matrix.e) / matrix.a).index;
     }
     const interact = e => { if (!done) finish(); show(nearest(e.clientX)); };
     root.addEventListener('pointermove', interact);
