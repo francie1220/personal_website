@@ -1,4 +1,4 @@
-const PERF_DATA='performance-data-2026-11-02.json',PERF_BASE=document.currentScript.src;
+const PERF_DATA='performance-data-2026-10-30.json',PERF_BASE=document.currentScript.src;
 // Performance page charts (drawing engine: bp-chart.js). PERF_DATA is updated by the tracker's Website page.
 (function () {
   const COLORS = ['#292d28', '#99815c'];
